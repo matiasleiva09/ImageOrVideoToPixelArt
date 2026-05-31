@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixel Art Converter</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DM+Sans:wght@400;500&display=swap');
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#0d0d1a;--surface:#13131f;--surface2:#1c1c2e;--border:#2a2a40;--accent:#7b61ff;--accent2:#ff61c7;--text:#e8e8f0;--text-muted:#7878a0}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:1.5rem 1rem 4rem}
+  header{text-align:center;margin-bottom:1.5rem;position:relative;width:100%;max-width:960px}
+  h1{font-family:'Press Start 2P',monospace;font-size:clamp(11px,2.2vw,18px);letter-spacing:2px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1.6;margin-bottom:0.4rem}
+  .subtitle{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--text-muted);letter-spacing:1px}
+
+  /* Lang picker */
+  .lang-bar{position:absolute;top:0;right:0;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+  .lang-btn{padding:3px 8px;font-size:10px;border-radius:5px;border:1px solid var(--border);background:var(--surface2);color:var(--text-muted);cursor:pointer;transition:all 0.15s;font-family:'DM Sans',sans-serif}
+  .lang-btn:hover{border-color:var(--accent);color:var(--text)}
+  .lang-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  .app{width:100%;max-width:960px;display:grid;grid-template-columns:340px 1fr;gap:1.5rem;align-items:start}
+  @media(max-width:700px){.app{grid-template-columns:1fr}}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.25rem;display:flex;flex-direction:column;gap:0.9rem;max-height:92vh;overflow-y:auto;overflow-x:hidden;position:sticky;top:1rem}
+  .panel-title{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--text-muted);letter-spacing:1px}
+
+  .mode-tabs{display:flex;gap:0;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .mode-tab{flex:1;padding:7px 2px;font-family:'Press Start 2P',monospace;font-size:6px;background:var(--surface2);color:var(--text-muted);border:none;cursor:pointer;letter-spacing:0.3px;transition:all 0.15s;line-height:1.4}
+  .mode-tab.active{background:var(--accent);color:#fff}
+
+  .drop-zone{border:2px dashed var(--border);border-radius:10px;padding:1.25rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.5rem;cursor:pointer;transition:border-color 0.2s,background 0.2s;min-height:130px;position:relative;overflow:hidden}
+  .drop-zone:hover,.drop-zone.dragover{border-color:var(--accent);background:rgba(123,97,255,0.05)}
+  .drop-zone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .drop-icon{font-size:26px}
+  .drop-text{font-size:11px;color:var(--text-muted);text-align:center;line-height:1.6}
+
+  /* Video section */
+  /* Video element — hard locked inside its 160px container, cannot escape */
+  #videoPreview{position:absolute!important;top:0!important;left:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important}
+  .video-info{font-size:11px;color:var(--text-muted);display:none;gap:10px;flex-wrap:wrap}
+  .video-info span{background:var(--surface2);padding:3px 8px;border-radius:4px;border:1px solid var(--border)}
+  .extract-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .extract-btn{font-family:'Press Start 2P',monospace;font-size:7px;padding:9px 12px;background:var(--surface2);color:var(--accent);border:1px solid var(--accent);border-radius:6px;cursor:pointer;letter-spacing:0.5px;transition:all 0.15s}
+  .extract-btn:hover{background:var(--accent);color:#fff}
+  .extract-btn:disabled{opacity:0.4;cursor:not-allowed}
+  .progress-bar-wrap{height:4px;background:var(--border);border-radius:2px;overflow:hidden;flex:1;min-width:80px}
+  .progress-bar{height:100%;background:var(--accent);width:0%;transition:width 0.1s;border-radius:2px}
+
+  .frame-strip{display:flex;gap:5px;flex-wrap:wrap;min-height:54px;padding:6px;background:var(--surface2);border-radius:8px;border:1px solid var(--border);align-items:center;max-height:120px;overflow-y:auto}
+  .frame-thumb{position:relative;cursor:pointer;flex-shrink:0}
+  .frame-thumb canvas,.frame-thumb img{width:44px;height:44px;object-fit:contain;image-rendering:pixelated;border-radius:3px;border:2px solid transparent;background:#000;display:block}
+  .frame-thumb.active canvas,.frame-thumb.active img{border-color:var(--accent)}
+  .frame-thumb .del{position:absolute;top:-4px;right:-4px;width:13px;height:13px;background:#e85060;border-radius:50%;font-size:8px;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;line-height:1}
+  .frame-num{font-size:7px;color:var(--text-muted);text-align:center;margin-top:1px;font-family:'Press Start 2P',monospace}
+  .add-frame-btn{width:44px;height:44px;border-radius:3px;border:1px dashed var(--border);background:transparent;color:var(--text-muted);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .add-frame-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+  .anim-preview{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .anim-canvas-wrap{background:repeating-conic-gradient(#1c1c2e 0% 25%,#252535 0% 50%) 0 0/16px 16px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:10px;min-height:100px;width:100%}
+  #animPreviewCanvas{image-rendering:pixelated;image-rendering:crisp-edges;max-width:100%;max-height:110px}
+  .anim-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .anim-btn{padding:4px 9px;border-radius:5px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:11px;cursor:pointer}
+  .anim-btn:hover{border-color:var(--accent)}
+  .fps-row{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted)}
+  #fpsVal{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--accent)}
+
+  .controls{display:flex;flex-direction:column;gap:0.75rem}
+  .control-row{display:flex;flex-direction:column;gap:0.3rem}
+  .control-label{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted)}
+  .control-label span:last-child{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--accent)}
+  input[type="range"]{-webkit-appearance:none;width:100%;height:4px;background:var(--border);border-radius:2px;outline:none}
+  input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--accent);border-radius:0;cursor:pointer;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--accent)}
+  .palette-options{display:flex;gap:0.35rem;flex-wrap:wrap}
+  .palette-btn{padding:4px 9px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text-muted);font-size:10px;cursor:pointer;transition:all 0.15s;font-family:'DM Sans',sans-serif}
+  .palette-btn:hover{border-color:var(--accent);color:var(--text)}
+  .palette-btn.active{background:var(--accent);border-color:var(--accent);color:white;font-weight:500}
+  .checkbox-row{display:flex;align-items:center;gap:0.5rem;cursor:pointer}
+  .checkbox-row input[type="checkbox"]{accent-color:var(--accent);width:13px;height:13px;cursor:pointer}
+  .checkbox-row label{font-size:11px;color:var(--text-muted);cursor:pointer}
+
+  .convert-btn{font-family:'Press Start 2P',monospace;font-size:9px;padding:12px 20px;background:var(--accent);color:white;border:none;border-radius:8px;cursor:pointer;letter-spacing:1px;transition:transform 0.1s,box-shadow 0.1s;position:relative;overflow:hidden}
+  .convert-btn::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:rgba(0,0,0,0.3)}
+  .convert-btn:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(123,97,255,0.4)}
+  .convert-btn:active{transform:translateY(1px);box-shadow:none}
+  .convert-btn:disabled{opacity:0.4;cursor:not-allowed;transform:none;box-shadow:none}
+
+  .output-panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.25rem;display:flex;flex-direction:column;gap:0.9rem}
+  .canvas-wrapper{background:repeating-conic-gradient(#1c1c2e 0% 25%,#252535 0% 50%) 0 0/20px 20px;border-radius:8px;display:flex;align-items:center;justify-content:center;min-height:260px;overflow:hidden}
+  #outputCanvas{image-rendering:pixelated;image-rendering:crisp-edges;max-width:100%;max-height:400px;display:none}
+  .placeholder-text{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--text-muted);text-align:center;line-height:2.2;opacity:0.5}
+  .export-btns{display:flex;gap:0.5rem;flex-wrap:wrap}
+  .download-btn{font-family:'Press Start 2P',monospace;font-size:7px;padding:9px 12px;background:transparent;color:var(--accent2);border:1px solid var(--accent2);border-radius:8px;cursor:pointer;letter-spacing:0.5px;transition:all 0.15s;display:none}
+  .download-btn:hover{background:rgba(255,97,199,0.1)}
+  .download-btn.gold{color:#f0c060;border-color:#f0c060}
+  .download-btn.gold:hover{background:rgba(240,192,96,0.1)}
+  .download-btn.green{color:#72c472;border-color:#72c472}
+  .download-btn.green:hover{background:rgba(114,196,114,0.1)}
+  .output-frames{display:flex;gap:5px;flex-wrap:wrap;padding:6px;background:var(--surface2);border-radius:8px;border:1px solid var(--border);min-height:52px;align-items:center}
+  .out-thumb{cursor:pointer;flex-shrink:0}
+  .out-thumb canvas{width:44px;height:44px;image-rendering:pixelated;border-radius:3px;border:2px solid transparent;display:block}
+  .out-thumb.active canvas{border-color:var(--accent)}
+  .out-thumb .fn{font-size:6px;color:var(--text-muted);text-align:center;font-family:'Press Start 2P',monospace}
+
+  .status-msg{font-size:11px;color:var(--text-muted);text-align:center;font-style:italic;display:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>PIXEL ART<br>CONVERTER</h1>
+  <p class="subtitle" data-i18n="subtitle">► imagen · gif · video · sprites</p>
+  <div class="lang-bar">
+    <button class="lang-btn active" data-lang="es">ES</button>
+    <button class="lang-btn" data-lang="en">EN</button>
+    <button class="lang-btn" data-lang="pt">PT</button>
+    <button class="lang-btn" data-lang="zh">中文</button>
+    <button class="lang-btn" data-lang="ja">日本語</button>
+  </div>
+</header>
+
+<div class="app">
+  <!-- LEFT -->
+  <div class="panel">
+    <p class="panel-title" data-i18n="input">[01] ENTRADA</p>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="single" data-i18n="tab_image">🖼 Imagen</button>
+      <button class="mode-tab" data-mode="multi" data-i18n="tab_frames">🎞 Frames/GIF</button>
+      <button class="mode-tab" data-mode="video" data-i18n="tab_video">🎬 Video</button>
+    </div>
+
+    <!-- Single image -->
+    <div id="singleMode">
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept="image/*">
+        <div class="drop-icon">🖼️</div>
+        <p class="drop-text" data-i18n="drop_image">Arrastrá tu imagen acá<br><small style="opacity:0.6">JPG · PNG · WEBP</small></p>
+      </div>
+      <img id="previewImg" alt="Preview" style="display:none;width:100%;max-height:140px;object-fit:contain;image-rendering:pixelated;border-radius:6px;margin-top:0.5rem">
+    </div>
+
+    <!-- Multi-frame / GIF -->
+    <div id="multiMode" style="display:none;flex-direction:column;gap:0.6rem">
+      <div class="drop-zone" id="dropZoneMulti" style="min-height:90px">
+        <input type="file" id="fileInputMulti" accept="image/*,.gif" multiple>
+        <div class="drop-icon">🎞️</div>
+        <p class="drop-text" data-i18n="drop_frames">GIF animado o varias imágenes<br><small style="opacity:0.6">PNG · JPG · GIF</small></p>
+      </div>
+      <div class="frame-strip" id="frameStrip">
+        <span style="font-size:11px;color:var(--text-muted);opacity:0.5" data-i18n="no_frames">Sin frames</span>
+      </div>
+      <div class="anim-preview" id="animPreviewWrap" style="display:none">
+        <div class="anim-canvas-wrap"><canvas id="animPreviewCanvas" width="64" height="64"></canvas></div>
+        <div class="anim-controls">
+          <button class="anim-btn" id="playPauseBtn" data-i18n="play">▶ Play</button>
+          <div class="fps-row">
+            <span>FPS</span>
+            <input type="range" id="fpsSlider" min="1" max="24" value="8" step="1" style="width:70px">
+            <span id="fpsVal">8</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Video -->
+    <div id="videoMode" style="display:none;flex-direction:column;gap:0.6rem">
+      <div class="drop-zone" id="dropZoneVideo" style="min-height:90px">
+        <input type="file" id="fileInputVideo" accept="video/*">
+        <div class="drop-icon">🎬</div>
+        <p class="drop-text" data-i18n="drop_video">Arrastrá tu video acá<br><small style="opacity:0.6">MP4 · WEBM · MOV · AVI</small></p>
+      </div>
+
+      <!-- Video player — real <video> element contained inside the panel -->
+      <div id="videoPlayerWrap" style="display:none;flex-direction:column;gap:6px">
+        <div style="background:#000;border-radius:8px;overflow:hidden;position:relative;width:100%;aspect-ratio:16/9;flex-shrink:0;min-height:0;max-height:160px">
+          <!-- video absolutely fills the 160px box, cannot escape -->
+          <video id="videoPreview" muted playsinline preload="auto"
+            style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;display:block"></video>
+          <!-- Play/pause overlay -->
+          <div id="videoPlayOverlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(0,0,0,0.2);transition:opacity 0.15s" onclick="toggleVideoPlay()">
+            <div id="videoPlayIcon" style="width:44px;height:44px;background:rgba(123,97,255,0.85);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff">▶</div>
+          </div>
+        </div>
+        <!-- Scrubber + time -->
+        <div style="display:flex;align-items:center;gap:8px">
+          <span id="videoCurrentTime" style="font-family:'Press Start 2P',monospace;font-size:7px;color:var(--accent);white-space:nowrap">0:00</span>
+          <div style="flex:1;height:4px;background:var(--border);border-radius:2px;cursor:pointer;position:relative" id="videoScrubber">
+            <div id="videoProgress" style="height:100%;background:var(--accent);border-radius:2px;width:0%;pointer-events:none"></div>
+          </div>
+          <span id="videoTotalTime" style="font-family:'Press Start 2P',monospace;font-size:7px;color:var(--text-muted);white-space:nowrap">0:00</span>
+        </div>
+        <!-- Info row -->
+        <div class="video-info" id="videoInfo" style="display:flex">
+          <span id="videoDuration">-</span>
+          <span id="videoSize">-</span>
+          <span id="videoFpsInfo">-</span>
+        </div>
+      </div>
+
+      <div class="extract-row" id="extractRow" style="display:none">
+        <div class="control-row" style="flex:1">
+          <div class="control-label"><span data-i18n="extract_fps">Frames a extraer (fps)</span><span id="extractFpsVal">4</span></div>
+          <input type="range" id="extractFps" min="1" max="24" value="4" step="1">
+        </div>
+        <div class="control-row" style="flex:1">
+          <div class="control-label"><span data-i18n="max_frames">Máx frames</span><span id="maxFramesVal">60</span></div>
+          <input type="range" id="maxFrames" min="4" max="120" value="60" step="4">
+        </div>
+      </div>
+      <div class="extract-row" id="extractBtnRow" style="display:none">
+        <button class="extract-btn" id="extractBtn" data-i18n="extract_btn">⚙ EXTRAER FRAMES</button>
+        <div class="progress-bar-wrap" id="progressWrap" style="display:none">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+      </div>
+      <div class="frame-strip" id="videoFrameStrip" style="display:none;max-height:100px;overflow-y:auto">
+        <span style="font-size:11px;color:var(--text-muted);opacity:0.5" data-i18n="no_frames">Sin frames</span>
+      </div>
+      <div class="anim-preview" id="videoAnimPreviewWrap" style="display:none">
+        <div class="anim-canvas-wrap"><canvas id="videoAnimCanvas" width="64" height="64"></canvas></div>
+        <div class="anim-controls">
+          <button class="anim-btn" id="videoPlayPauseBtn" data-i18n="play">▶ Play</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shared controls -->
+    <div class="controls">
+      <div class="control-row">
+        <div class="control-label"><span data-i18n="pixel_size">Tamaño de pixel</span><span id="pixelSizeVal">8px</span></div>
+        <input type="range" id="pixelSize" min="2" max="32" value="8" step="1">
+      </div>
+      <div class="control-row">
+        <div class="control-label"><span data-i18n="max_colors">Colores máximos</span><span id="colorsVal">16</span></div>
+        <input type="range" id="maxColors" min="4" max="64" value="16" step="4">
+      </div>
+      <div class="control-row">
+        <p class="control-label"><span data-i18n="palette">Paleta</span></p>
+        <div class="palette-options">
+          <button class="palette-btn active" data-palette="original" data-i18n="pal_original">Original</button>
+          <button class="palette-btn" data-palette="gameboy">Game Boy</button>
+          <button class="palette-btn" data-palette="nes">NES</button>
+          <button class="palette-btn" data-palette="grayscale" data-i18n="pal_bw">B&N</button>
+          <button class="palette-btn" data-palette="warm" data-i18n="pal_warm">Cálido</button>
+          <button class="palette-btn" data-palette="cga">CGA</button>
+          <button class="palette-btn" data-palette="rpg">⚔️ RPG</button>
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="showGrid">
+        <label for="showGrid" data-i18n="show_grid">Mostrar grilla</label>
+      </div>
+      <p class="status-msg" id="statusMsg"></p>
+      <button class="convert-btn" id="convertBtn" disabled data-i18n="convert_btn">▶ CONVERTIR</button>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="output-panel">
+    <p class="panel-title" data-i18n="output">[02] RESULTADO</p>
+    <div class="canvas-wrapper" style="position:relative">
+      <p class="placeholder-text" id="placeholder" data-i18n="placeholder">Subí una imagen,<br>frames o video<br>y presioná CONVERTIR</p>
+      <canvas id="outputCanvas"></canvas>
+      <!-- Loading overlay -->
+      <div id="loadingOverlay" style="display:none;position:absolute;inset:0;background:rgba(13,13,26,0.88);border-radius:8px;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:10">
+        <div id="loadingSpinner" style="width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite"></div>
+        <p id="loadingText" style="font-family:'Press Start 2P',monospace;font-size:8px;color:var(--accent);letter-spacing:1px;text-align:center;line-height:2">PROCESANDO...</p>
+        <div style="width:180px;height:4px;background:var(--border);border-radius:2px;overflow:hidden">
+          <div id="loadingBar" style="height:100%;background:var(--accent);border-radius:2px;width:0%;transition:width 0.15s ease"></div>
+        </div>
+        <p id="loadingSubtext" style="font-size:10px;color:var(--text-muted);font-family:'DM Sans',sans-serif"></p>
+      </div>
+    </div>
+    <div class="output-frames" id="outputFrames" style="display:none"></div>
+    <div class="export-btns" id="exportBtns">
+      <button class="download-btn" id="dlPng" data-i18n="dl_png">⬇ PNG</button>
+      <button class="download-btn green" id="dlSpritesheet" data-i18n="dl_sheet">⬇ SPRITESHEET</button>
+      <button class="download-btn green" id="dlGif" data-i18n="dl_gif">⬇ GIF</button>
+      <button class="download-btn gold" id="dlAse" data-i18n="dl_ase">⚔ LIBRESPRITE</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="workCanvas" style="display:none"></canvas>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════════
+// I18N
+// ═══════════════════════════════════════════════════════════════════════════════
+const LANGS = {
+  es: {
+    subtitle:'► imagen · gif · video · sprites',
+    input:'[01] ENTRADA', output:'[02] RESULTADO',
+    tab_image:'🖼 Imagen', tab_frames:'🎞 Frames/GIF', tab_video:'🎬 Video',
+    drop_image:'Arrastrá tu imagen acá\n<small style="opacity:0.6">JPG · PNG · WEBP</small>',
+    drop_frames:'GIF animado o varias imágenes\n<small style="opacity:0.6">PNG · JPG · GIF</small>',
+    drop_video:'Arrastrá tu video acá\n<small style="opacity:0.6">MP4 · WEBM · MOV · AVI</small>',
+    no_frames:'Sin frames', play:'▶ Play', pause:'⏸ Pausar',
+    extract_fps:'Frames a extraer (fps)', max_frames:'Máx frames',
+    extract_btn:'⚙ EXTRAER FRAMES',
+    pixel_size:'Tamaño de pixel', max_colors:'Colores máximos',
+    palette:'Paleta', pal_original:'Original', pal_bw:'B&N', pal_warm:'Cálido',
+    show_grid:'Mostrar grilla',
+    convert_btn:'▶ CONVERTIR', converting:'⏳ PROCESANDO...',
+    placeholder:'Subí una imagen,\nframes o video\ny presioná CONVERTIR',
+    dl_png:'⬇ PNG', dl_sheet:'⬇ SPRITESHEET', dl_gif:'⬇ GIF', dl_ase:'⚔ LIBRESPRITE',
+    status_extracting:'Extrayendo frame {n} de {t}...',
+    status_done:'¡Listo! {n} frames extraídos.',
+    err_video:'No se pudo cargar el video.',
+    err_no_frames:'No hay frames para convertir.',
+  },
+  en: {
+    subtitle:'► image · gif · video · sprites',
+    input:'[01] INPUT', output:'[02] OUTPUT',
+    tab_image:'🖼 Image', tab_frames:'🎞 Frames/GIF', tab_video:'🎬 Video',
+    drop_image:'Drop your image here\n<small style="opacity:0.6">JPG · PNG · WEBP</small>',
+    drop_frames:'Animated GIF or multiple images\n<small style="opacity:0.6">PNG · JPG · GIF</small>',
+    drop_video:'Drop your video here\n<small style="opacity:0.6">MP4 · WEBM · MOV · AVI</small>',
+    no_frames:'No frames', play:'▶ Play', pause:'⏸ Pause',
+    extract_fps:'Extract rate (fps)', max_frames:'Max frames',
+    extract_btn:'⚙ EXTRACT FRAMES',
+    pixel_size:'Pixel size', max_colors:'Max colors',
+    palette:'Palette', pal_original:'Original', pal_bw:'B&W', pal_warm:'Warm',
+    show_grid:'Show pixel grid',
+    convert_btn:'▶ CONVERT', converting:'⏳ PROCESSING...',
+    placeholder:'Upload an image,\nframes or video\nthen press CONVERT',
+    dl_png:'⬇ PNG', dl_sheet:'⬇ SPRITESHEET', dl_gif:'⬇ GIF', dl_ase:'⚔ LIBRESPRITE',
+    status_extracting:'Extracting frame {n} of {t}...',
+    status_done:'Done! {n} frames extracted.',
+    err_video:'Could not load video.',
+    err_no_frames:'No frames to convert.',
+  },
+  pt: {
+    subtitle:'► imagem · gif · vídeo · sprites',
+    input:'[01] ENTRADA', output:'[02] RESULTADO',
+    tab_image:'🖼 Imagem', tab_frames:'🎞 Frames/GIF', tab_video:'🎬 Vídeo',
+    drop_image:'Arraste sua imagem aqui\n<small style="opacity:0.6">JPG · PNG · WEBP</small>',
+    drop_frames:'GIF animado ou várias imagens\n<small style="opacity:0.6">PNG · JPG · GIF</small>',
+    drop_video:'Arraste seu vídeo aqui\n<small style="opacity:0.6">MP4 · WEBM · MOV · AVI</small>',
+    no_frames:'Sem frames', play:'▶ Play', pause:'⏸ Pausar',
+    extract_fps:'Frames a extrair (fps)', max_frames:'Máx frames',
+    extract_btn:'⚙ EXTRAIR FRAMES',
+    pixel_size:'Tamanho do pixel', max_colors:'Máx cores',
+    palette:'Paleta', pal_original:'Original', pal_bw:'P&B', pal_warm:'Quente',
+    show_grid:'Mostrar grade',
+    convert_btn:'▶ CONVERTER', converting:'⏳ PROCESSANDO...',
+    placeholder:'Envie uma imagem,\nframes ou vídeo\ne pressione CONVERTER',
+    dl_png:'⬇ PNG', dl_sheet:'⬇ SPRITESHEET', dl_gif:'⬇ GIF', dl_ase:'⚔ LIBRESPRITE',
+    status_extracting:'Extraindo frame {n} de {t}...',
+    status_done:'Pronto! {n} frames extraídos.',
+    err_video:'Não foi possível carregar o vídeo.',
+    err_no_frames:'Sem frames para converter.',
+  },
+  zh: {
+    subtitle:'► 图片 · GIF · 视频 · 精灵',
+    input:'[01] 输入', output:'[02] 输出',
+    tab_image:'🖼 图片', tab_frames:'🎞 帧/GIF', tab_video:'🎬 视频',
+    drop_image:'拖放图片到此处\n<small style="opacity:0.6">JPG · PNG · WEBP</small>',
+    drop_frames:'动态GIF或多张图片\n<small style="opacity:0.6">PNG · JPG · GIF</small>',
+    drop_video:'拖放视频到此处\n<small style="opacity:0.6">MP4 · WEBM · MOV · AVI</small>',
+    no_frames:'无帧', play:'▶ 播放', pause:'⏸ 暂停',
+    extract_fps:'提取帧率 (fps)', max_frames:'最大帧数',
+    extract_btn:'⚙ 提取帧',
+    pixel_size:'像素大小', max_colors:'最大颜色数',
+    palette:'调色板', pal_original:'原始', pal_bw:'黑白', pal_warm:'暖色',
+    show_grid:'显示像素网格',
+    convert_btn:'▶ 转换', converting:'⏳ 处理中...',
+    placeholder:'上传图片、帧或视频\n然后按转换',
+    dl_png:'⬇ PNG', dl_sheet:'⬇ 精灵表', dl_gif:'⬇ GIF', dl_ase:'⚔ LIBRESPRITE',
+    status_extracting:'正在提取第 {n}/{t} 帧...',
+    status_done:'完成！已提取 {n} 帧。',
+    err_video:'无法加载视频。',
+    err_no_frames:'没有可转换的帧。',
+  },
+  ja: {
+    subtitle:'► 画像 · GIF · 動画 · スプライト',
+    input:'[01] 入力', output:'[02] 出力',
+    tab_image:'🖼 画像', tab_frames:'🎞 フレーム/GIF', tab_video:'🎬 動画',
+    drop_image:'画像をここにドロップ\n<small style="opacity:0.6">JPG · PNG · WEBP</small>',
+    drop_frames:'アニメーションGIFまたは複数の画像\n<small style="opacity:0.6">PNG · JPG · GIF</small>',
+    drop_video:'動画をここにドロップ\n<small style="opacity:0.6">MP4 · WEBM · MOV · AVI</small>',
+    no_frames:'フレームなし', play:'▶ 再生', pause:'⏸ 一時停止',
+    extract_fps:'抽出フレームレート (fps)', max_frames:'最大フレーム数',
+    extract_btn:'⚙ フレーム抽出',
+    pixel_size:'ピクセルサイズ', max_colors:'最大色数',
+    palette:'パレット', pal_original:'オリジナル', pal_bw:'白黒', pal_warm:'暖色',
+    show_grid:'グリッド表示',
+    convert_btn:'▶ 変換', converting:'⏳ 処理中...',
+    placeholder:'画像・フレーム・動画を\nアップロードして\n変換を押す',
+    dl_png:'⬇ PNG', dl_sheet:'⬇ スプライトシート', dl_gif:'⬇ GIF', dl_ase:'⚔ LibreSprite',
+    status_extracting:'{t}フレーム中{n}を抽出中...',
+    status_done:'完了！{n}フレーム抽出済み。',
+    err_video:'動画を読み込めませんでした。',
+    err_no_frames:'変換するフレームがありません。',
+  },
+};
+
+let currentLang = 'es';
+function t(key, vars={}) {
+  let s = (LANGS[currentLang]||LANGS.es)[key] || key;
+  for (const [k,v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+  return s;
+}
+function applyLang() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    const val = t(key);
+    if (el.tagName === 'INPUT') el.placeholder = val;
+    else if (key.startsWith('drop_')) el.innerHTML = val.replace('\n','<br>');
+    else el.textContent = val;
+  });
+}
+document.querySelectorAll('.lang-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentLang = btn.dataset.lang;
+    applyLang();
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PALETTES
+// ═══════════════════════════════════════════════════════════════════════════════
+const PALETTES = {
+  original:  null,
+  gameboy:   ['#0f380f','#306230','#8bac0f','#9bbc0f','#c6e88c','#e0f8d0'],
+  nes:       ['#000000','#fcfcfc','#f8f8f8','#bcbcbc','#7c7c7c','#a4e4fc','#3cbcfc','#0078f8','#0000fc','#b8b8f8','#6888fc','#0058f8','#00e800','#58d854','#b8f818','#f8f878','#fcdc00','#f8b800','#f87858','#f83800','#e40058','#f878b8','#fca044','#fc7460'],
+  grayscale: ['#000000','#111111','#222222','#333333','#444444','#555555','#666666','#777777','#888888','#999999','#aaaaaa','#bbbbbb','#cccccc','#dddddd','#eeeeee','#ffffff'],
+  warm:      ['#1a0a00','#3d1c02','#7a3b10','#c45f1a','#e8921d','#f5c842','#fff0a0','#ffe0c0','#d4a070','#a06040','#704020','#401000'],
+  cga:       ['#000000','#5555ff','#ff5555','#ff55ff','#55ff55','#55ffff','#ffff55','#ffffff','#000055','#0000aa','#550000','#aa0000','#005500','#00aa00','#555500','#aaaa00'],
+  rpg:       ['#0a0a14','#1a1228','#2d1b4e','#4a2570','#6b3a9e','#9b59c2','#c97de0','#e8b4f0','#1c0f0a','#3d1f0d','#7a3f18','#b86b2a','#d4943c','#f0c060','#f8e090','#fff8c0','#0d1f0d','#1a3d1a','#2d6b2d','#4a9e4a','#72c472','#a8e0a8','#c8f0c8','#0a1428','#142850','#1e4080','#2e60b0','#4888d4','#7ab8f0','#b0d8ff','#e0f0ff','#280a0a','#500a14','#8c1a20','#c03040','#e85060','#f09090','#ffc8c8','#140a00','#2d1a00','#5a3800','#8a5800','#b88020','#d4b050','#f0d880','#fffab0'],
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════════════════
+let currentMode     = 'single';
+let selectedPalette = 'original';
+let singleImage     = null;
+let frames          = [];        // HTMLImageElement | HTMLCanvasElement
+let frameDurations  = [];
+let videoFrames     = [];        // canvases extracted from video
+let convertedFrames = [];
+let activeFrameIdx  = 0;
+let animTimer       = null;
+let animPlaying     = false;
+let animFps         = 8;
+let videoEl         = null;
+let extractAbort    = false;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// DOM REFS
+// ═══════════════════════════════════════════════════════════════════════════════
+const pixelSizeSlider  = document.getElementById('pixelSize');
+const maxColorsSlider  = document.getElementById('maxColors');
+const pixelSizeVal     = document.getElementById('pixelSizeVal');
+const colorsVal        = document.getElementById('colorsVal');
+const convertBtn       = document.getElementById('convertBtn');
+const outputCanvas     = document.getElementById('outputCanvas');
+const workCanvas       = document.getElementById('workCanvas');
+const placeholder      = document.getElementById('placeholder');
+const showGridCb       = document.getElementById('showGrid');
+const frameStrip       = document.getElementById('frameStrip');
+const videoFrameStrip  = document.getElementById('videoFrameStrip');
+const outputFrames     = document.getElementById('outputFrames');
+const animPreviewWrap  = document.getElementById('animPreviewWrap');
+const animPreviewCanvas= document.getElementById('animPreviewCanvas');
+const playPauseBtn     = document.getElementById('playPauseBtn');
+const fpsSlider        = document.getElementById('fpsSlider');
+const statusMsg        = document.getElementById('statusMsg');
+const dlPng            = document.getElementById('dlPng');
+const dlSpritesheet    = document.getElementById('dlSpritesheet');
+const dlGif            = document.getElementById('dlGif');
+const dlAse            = document.getElementById('dlAse');
+const videoPreview     = document.getElementById('videoPreview');
+const videoInfo        = document.getElementById('videoInfo');
+const extractRow       = document.getElementById('extractRow');
+const extractBtnRow    = document.getElementById('extractBtnRow');
+const extractBtn       = document.getElementById('extractBtn');
+const progressWrap     = document.getElementById('progressWrap');
+const progressBar      = document.getElementById('progressBar');
+const videoAnimPreviewWrap = document.getElementById('videoAnimPreviewWrap');
+const videoAnimCanvas  = document.getElementById('videoAnimCanvas');
+const videoPlayPauseBtn= document.getElementById('videoPlayPauseBtn');
+const extractFpsSlider = document.getElementById('extractFps');
+const extractFpsVal    = document.getElementById('extractFpsVal');
+const maxFramesSlider  = document.getElementById('maxFrames');
+const maxFramesVal     = document.getElementById('maxFramesVal');
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SLIDERS
+// ═══════════════════════════════════════════════════════════════════════════════
+pixelSizeSlider.addEventListener('input',  () => { pixelSizeVal.textContent  = pixelSizeSlider.value + 'px'; });
+maxColorsSlider.addEventListener('input',  () => { colorsVal.textContent     = maxColorsSlider.value; });
+fpsSlider.addEventListener('input',        () => { animFps = parseInt(fpsSlider.value); document.getElementById('fpsVal').textContent = animFps; if (animPlaying) { stopAnim(); startAnim(frames, animPreviewCanvas); } });
+extractFpsSlider.addEventListener('input', () => { extractFpsVal.textContent = extractFpsSlider.value; });
+maxFramesSlider.addEventListener('input',  () => { maxFramesVal.textContent  = maxFramesSlider.value; });
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MODE TABS
+// ═══════════════════════════════════════════════════════════════════════════════
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentMode = tab.dataset.mode;
+    document.getElementById('singleMode').style.display  = currentMode === 'single' ? 'block' : 'none';
+    document.getElementById('multiMode').style.display   = currentMode === 'multi'  ? 'flex'  : 'none';
+    document.getElementById('videoMode').style.display   = currentMode === 'video'  ? 'flex'  : 'none';
+    updateConvertBtn();
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PALETTE
+// ═══════════════════════════════════════════════════════════════════════════════
+document.querySelectorAll('.palette-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.palette-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedPalette = btn.dataset.palette;
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SINGLE IMAGE
+// ═══════════════════════════════════════════════════════════════════════════════
+const dropZone  = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const previewImg= document.getElementById('previewImg');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); const f = e.dataTransfer.files[0]; if (f) loadSingleFile(f); });
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadSingleFile(fileInput.files[0]); });
+
+function loadSingleFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => { singleImage = img; previewImg.src = e.target.result; previewImg.style.display = 'block'; dropZone.style.display = 'none'; updateConvertBtn(); };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MULTI FRAME / GIF
+// ═══════════════════════════════════════════════════════════════════════════════
+const dropZoneMulti  = document.getElementById('dropZoneMulti');
+const fileInputMulti = document.getElementById('fileInputMulti');
+
+dropZoneMulti.addEventListener('dragover', e => { e.preventDefault(); dropZoneMulti.classList.add('dragover'); });
+dropZoneMulti.addEventListener('dragleave', () => dropZoneMulti.classList.remove('dragover'));
+dropZoneMulti.addEventListener('drop', e => { e.preventDefault(); dropZoneMulti.classList.remove('dragover'); handleMultiFiles(Array.from(e.dataTransfer.files)); });
+fileInputMulti.addEventListener('change', () => handleMultiFiles(Array.from(fileInputMulti.files)));
+
+function handleMultiFiles(files) {
+  const gifFiles = files.filter(f => f.type === 'image/gif');
+  const imgFiles = files.filter(f => f.type !== 'image/gif' && f.type.startsWith('image/'));
+  if (gifFiles.length > 0) { const reader = new FileReader(); reader.onload = e => extractGifFrames(e.target.result); reader.readAsArrayBuffer(gifFiles[0]); }
+  if (imgFiles.length > 0) loadMultiImages(imgFiles);
+}
+
+function loadMultiImages(files) {
+  const sorted = Array.from(files).sort((a,b) => a.name.localeCompare(b.name));
+  let loaded = 0;
+  const imgs = new Array(sorted.length);
+  sorted.forEach((file, i) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => { imgs[i] = img; loaded++; if (loaded === sorted.length) { frames = [...frames, ...imgs]; frameDurations = [...frameDurations, ...new Array(sorted.length).fill(100)]; renderFrameStrip(frames, frameStrip, animPreviewWrap, animPreviewCanvas); updateConvertBtn(); } };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// GIF PARSER
+// ═══════════════════════════════════════════════════════════════════════════════
+function extractGifFrames(buf) {
+  try {
+    const data = new Uint8Array(buf);
+    let pos = 6;
+    const logicalW = data[pos]|(data[pos+1]<<8); pos+=2;
+    const logicalH = data[pos]|(data[pos+1]<<8); pos+=2;
+    const packed = data[pos++];
+    pos+=2;
+    const hasGCT = (packed>>7)&1;
+    const gctSize = hasGCT ? 3*(1<<((packed&7)+1)) : 0;
+    const globalCT = hasGCT ? data.slice(pos, pos+gctSize) : null;
+    pos += gctSize;
+    const extracted = [];
+    let gceDur = 100;
+    while (pos < data.length) {
+      const block = data[pos++];
+      if (block === 0x3B) break;
+      if (block === 0x21) {
+        const lbl = data[pos++];
+        if (lbl === 0xF9) { pos++; pos++; gceDur = (data[pos]|(data[pos+1]<<8))*10; pos+=2; pos+=2; }
+        else { let sz = data[pos++]; while (sz>0) { pos+=sz; sz=data[pos++]; } }
+        continue;
+      }
+      if (block === 0x2C) {
+        const left=data[pos]|(data[pos+1]<<8); pos+=2;
+        const top =data[pos]|(data[pos+1]<<8); pos+=2;
+        const w   =data[pos]|(data[pos+1]<<8); pos+=2;
+        const h   =data[pos]|(data[pos+1]<<8); pos+=2;
+        const ip = data[pos++];
+        const hasLCT = (ip>>7)&1;
+        const lctSz = hasLCT ? 3*(1<<((ip&7)+1)) : 0;
+        const ct = hasLCT ? data.slice(pos, pos+lctSz) : globalCT;
+        pos += lctSz;
+        const minLZW = data[pos++];
+        let lzwData = []; let sz = data[pos++];
+        while (sz>0) { for (let i=0;i<sz;i++) lzwData.push(data[pos+i]); pos+=sz; sz=data[pos++]; }
+        const pixels = lzwDecode(new Uint8Array(lzwData), minLZW, w*h);
+        const fc = document.createElement('canvas'); fc.width=logicalW; fc.height=logicalH;
+        const fctx = fc.getContext('2d');
+        if (extracted.length>0) fctx.drawImage(extracted[extracted.length-1].canvas, 0, 0);
+        const id = fctx.createImageData(w,h);
+        for (let i=0;i<pixels.length;i++) { const ci=pixels[i]; id.data[i*4]=ct[ci*3]; id.data[i*4+1]=ct[ci*3+1]; id.data[i*4+2]=ct[ci*3+2]; id.data[i*4+3]=255; }
+        fctx.putImageData(id, left, top);
+        extracted.push({ canvas:fc, duration:gceDur||100 }); gceDur=100; continue;
+      }
+    }
+    if (extracted.length === 0) { alert(t('err_no_frames')); return; }
+    frames = extracted.map(f=>f.canvas);
+    frameDurations = extracted.map(f=>f.duration);
+    renderFrameStrip(frames, frameStrip, animPreviewWrap, animPreviewCanvas);
+    updateConvertBtn();
+  } catch(e) { console.error(e); }
+}
+
+function lzwDecode(data, minCodeSize, pixelCount) {
+  const clearCode=1<<minCodeSize, eofCode=clearCode+1;
+  let codeSize=minCodeSize+1, codeMask=(1<<codeSize)-1;
+  const table=[]; const initTable=()=>{ table.length=0; for(let i=0;i<clearCode;i++) table.push([i]); table.push([clearCode]); table.push([eofCode]); };
+  initTable();
+  let bitBuf=0,bitLen=0,dataPos=0;
+  const readCode=()=>{ while(bitLen<codeSize&&dataPos<data.length){bitBuf|=data[dataPos++]<<bitLen;bitLen+=8;} const c=bitBuf&codeMask; bitBuf>>=codeSize; bitLen-=codeSize; return c; };
+  const output=[]; let prev=null;
+  while(output.length<pixelCount){ const code=readCode(); if(code===clearCode){initTable();codeSize=minCodeSize+1;codeMask=(1<<codeSize)-1;prev=null;continue;} if(code===eofCode) break; let entry; if(code<table.length) entry=table[code]; else if(prev!==null) entry=[...table[prev],table[prev][0]]; else break; for(const p of entry) output.push(p); if(prev!==null){table.push([...table[prev],entry[0]]);if(table.length>codeMask&&codeSize<12){codeSize++;codeMask=(1<<codeSize)-1;}} prev=code; }
+  return output;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// VIDEO FRAME EXTRACTION
+// ═══════════════════════════════════════════════════════════════════════════════
+const dropZoneVideo  = document.getElementById('dropZoneVideo');
+const fileInputVideo = document.getElementById('fileInputVideo');
+
+dropZoneVideo.addEventListener('dragover', e => { e.preventDefault(); dropZoneVideo.classList.add('dragover'); });
+dropZoneVideo.addEventListener('dragleave', () => dropZoneVideo.classList.remove('dragover'));
+dropZoneVideo.addEventListener('drop', e => { e.preventDefault(); dropZoneVideo.classList.remove('dragover'); const f = e.dataTransfer.files[0]; if (f) loadVideoFile(f); });
+fileInputVideo.addEventListener('change', () => { if (fileInputVideo.files[0]) loadVideoFile(fileInputVideo.files[0]); });
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// VIDEO PLAYER (native <video> element, contained in panel)
+// ═══════════════════════════════════════════════════════════════════════════════
+const videoPlayerWrap  = document.getElementById('videoPlayerWrap');
+const videoPlayOverlay = document.getElementById('videoPlayOverlay');
+const videoPlayIcon    = document.getElementById('videoPlayIcon');
+const videoProgress    = document.getElementById('videoProgress');
+const videoScrubber    = document.getElementById('videoScrubber');
+const videoCurrentTime = document.getElementById('videoCurrentTime');
+const videoTotalTime   = document.getElementById('videoTotalTime');
+let videoPlaying = false;
+
+function fmtTime(s) { const m=Math.floor(s/60); return `${m}:${Math.floor(s%60).toString().padStart(2,'0')}`; }
+
+// Sync scrubber while video plays
+videoPreview.addEventListener('timeupdate', () => {
+  if (!videoPreview.duration) return;
+  const pct = (videoPreview.currentTime / videoPreview.duration) * 100;
+  videoProgress.style.width = pct + '%';
+  videoCurrentTime.textContent = fmtTime(videoPreview.currentTime);
+});
+
+videoPreview.addEventListener('ended', () => {
+  videoPlaying = false;
+  videoPlayIcon.textContent = '▶';
+  videoPlayOverlay.style.opacity = '1';
+});
+
+function toggleVideoPlay() {
+  if (videoPlaying) {
+    videoPreview.pause();
+    videoPlaying = false;
+    videoPlayIcon.textContent = '▶';
+    videoPlayOverlay.style.opacity = '1';
+  } else {
+    videoPreview.play();
+    videoPlaying = true;
+    videoPlayIcon.textContent = '⏸';
+    videoPlayOverlay.style.opacity = '0';
+  }
+}
+
+// Scrubber click
+videoScrubber.addEventListener('click', e => {
+  if (!videoPreview.duration) return;
+  const rect = videoScrubber.getBoundingClientRect();
+  videoPreview.currentTime = ((e.clientX - rect.left) / rect.width) * videoPreview.duration;
+});
+
+function loadVideoFile(file) {
+  videoPlaying = false;
+  videoPlayIcon.textContent = '▶';
+  videoPlayOverlay.style.opacity = '1';
+  videoFrames = [];
+  videoFrameStrip.style.display = 'none';
+  videoFrameStrip.innerHTML = '';
+  videoAnimPreviewWrap.style.display = 'none';
+  setStatus('');
+
+  videoPreview.src = URL.createObjectURL(file);
+
+  videoPreview.onloadedmetadata = () => {
+    const dur = videoPreview.duration;
+    videoTotalTime.textContent   = fmtTime(dur);
+    videoCurrentTime.textContent = '0:00';
+    videoProgress.style.width    = '0%';
+    document.getElementById('videoDuration').textContent = `⏱ ${fmtTime(dur)}`;
+    document.getElementById('videoSize').textContent     = `📐 ${videoPreview.videoWidth}×${videoPreview.videoHeight}`;
+    document.getElementById('videoFpsInfo').textContent  = `🎬 ${dur.toFixed(1)}s`;
+    // Hide drop zone, show player
+    document.getElementById('dropZoneVideo').style.display = 'none';
+    extractRow.style.display      = 'flex';
+    extractBtnRow.style.display   = 'flex';
+    videoPlayerWrap.style.display = 'flex';
+    updateConvertBtn();
+  };
+}
+
+extractBtn.addEventListener('click', async () => {
+  if (!videoPreview.src || videoPreview.duration === 0) return;
+
+  const fps      = parseInt(extractFpsSlider.value);
+  const maxF     = parseInt(maxFramesSlider.value);
+  const duration = videoPreview.duration;
+  const totalRaw = Math.floor(duration * fps);
+  const total    = Math.min(totalRaw, maxF);
+
+  // Warn if large extraction
+  if (total > 30) {
+    const ok = confirm(`⚠ Vas a extraer ${total} frames. En videos pesados esto puede tardar. ¿Continuar?\n\nTip: Reducí los FPS o el máx de frames para ir más rápido.`);
+    if (!ok) return;
+  }
+
+  extractAbort  = false;
+  extractBtn.disabled = true;
+  progressWrap.style.display = 'block';
+  progressBar.style.width = '0%';
+  videoFrameStrip.style.display = 'flex';
+  videoFrameStrip.innerHTML = '';
+  videoAnimPreviewWrap.style.display = 'none';
+  videoFrames = [];
+
+  const interval = 1 / fps;
+  setStatus(t('status_extracting', {n:0, t:total}));
+
+  for (let i = 0; i < total; i++) {
+    if (extractAbort) break;
+    const time = i * interval;
+    const canvas = await seekAndCapture(videoPreview, time);
+    videoFrames.push(canvas);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'frame-thumb';
+    const thumb = document.createElement('canvas');
+    thumb.width=44; thumb.height=44;
+    thumb.getContext('2d').drawImage(canvas, 0, 0, 44, 44);
+    const num = document.createElement('div');
+    num.className='frame-num'; num.textContent=(i+1);
+    wrap.append(thumb, num);
+    videoFrameStrip.appendChild(wrap);
+
+    progressBar.style.width = `${Math.round(((i+1)/total)*100)}%`;
+    setStatus(t('status_extracting', {n:i+1, t:total}));
+    await new Promise(r => setTimeout(r, 0));
+  }
+
+  setStatus(t('status_done', {n:videoFrames.length}));
+  extractBtn.disabled = false;
+  progressWrap.style.display = 'none';
+
+  if (videoFrames.length > 0) {
+    videoAnimPreviewWrap.style.display = 'flex';
+    const vc = videoAnimCanvas;
+    vc.width = videoFrames[0].width; vc.height = videoFrames[0].height;
+    vc.getContext('2d').drawImage(videoFrames[0], 0, 0);
+  }
+  updateConvertBtn();
+});
+
+videoPlayPauseBtn.addEventListener('click', () => {
+  if (animPlaying) { stopAnim(); videoPlayPauseBtn.textContent = t('play'); }
+  else { videoPlayPauseBtn.textContent = t('pause'); startAnim(videoFrames, videoAnimCanvas); }
+});
+
+function seekAndCapture(video, time) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      video.removeEventListener('seeked', onSeeked);
+
+      // Redimensionar al capturar — máximo 512px en cualquier dimensión
+      const MAX = 512;
+      const vw  = video.videoWidth  || 320;
+      const vh  = video.videoHeight || 240;
+      const ratio = Math.min(MAX / vw, MAX / vh, 1); // nunca escalar hacia arriba
+      const c = document.createElement('canvas');
+      c.width  = Math.floor(vw * ratio);
+      c.height = Math.floor(vh * ratio);
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+      resolve(c);
+    };
+    const onSeeked = () => finish();
+    const timer = setTimeout(finish, 1500);
+    video.addEventListener('seeked', onSeeked, { once: true });
+    video.currentTime = Math.min(time, video.duration - 0.001);
+  });
+}
+
+function setStatus(msg) {
+  statusMsg.textContent = msg;
+  statusMsg.style.display = msg ? 'block' : 'none';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// FRAME STRIP UI (shared for multi + video)
+// ═══════════════════════════════════════════════════════════════════════════════
+function renderFrameStrip(frameList, stripEl, previewWrapEl, previewCanvasEl) {
+  stripEl.innerHTML = '';
+  frameList.forEach((frame, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'frame-thumb' + (i === activeFrameIdx ? ' active' : '');
+    const thumb = document.createElement('canvas');
+    thumb.width=44; thumb.height=44;
+    thumb.getContext('2d').drawImage(frame, 0, 0, 44, 44);
+    const del = document.createElement('div');
+    del.className='del'; del.textContent='×';
+    del.addEventListener('click', e => { e.stopPropagation(); frameList.splice(i,1); frameDurations.splice(i,1); activeFrameIdx=Math.min(activeFrameIdx,frameList.length-1); if(frameList.length===0){previewWrapEl.style.display='none';} renderFrameStrip(frameList,stripEl,previewWrapEl,previewCanvasEl); updateConvertBtn(); });
+    const num = document.createElement('div');
+    num.className='frame-num'; num.textContent=(i+1);
+    wrap.append(thumb, del, num);
+    wrap.addEventListener('click', () => { activeFrameIdx=i; renderFrameStrip(frameList,stripEl,previewWrapEl,previewCanvasEl); const c=previewCanvasEl; c.width=frame.width||frame.naturalWidth; c.height=frame.height||frame.naturalHeight; c.getContext('2d').drawImage(frame,0,0); });
+    stripEl.appendChild(wrap);
+  });
+  // Add button only for multi mode
+  if (stripEl === frameStrip) {
+    const addBtn = document.createElement('button');
+    addBtn.className='add-frame-btn'; addBtn.textContent='+';
+    addBtn.addEventListener('click', () => fileInputMulti.click());
+    stripEl.appendChild(addBtn);
+  }
+  if (frameList.length > 0) { previewWrapEl.style.display='flex'; const f=frameList[0]; const c=previewCanvasEl; c.width=f.width||f.naturalWidth; c.height=f.height||f.naturalHeight; c.getContext('2d').drawImage(f,0,0); }
+  else previewWrapEl.style.display='none';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ANIMATION PREVIEW
+// ═══════════════════════════════════════════════════════════════════════════════
+playPauseBtn.addEventListener('click', () => {
+  if (animPlaying) { stopAnim(); playPauseBtn.textContent = t('play'); }
+  else { playPauseBtn.textContent = t('pause'); startAnim(frames, animPreviewCanvas); }
+});
+
+function startAnim(frameList, canvasEl) {
+  animPlaying = true; let fi = 0;
+  const tick = () => {
+    if (!animPlaying) return;
+    const f = frameList[fi];
+    if (f) { canvasEl.width=f.width||f.naturalWidth; canvasEl.height=f.height||f.naturalHeight; canvasEl.getContext('2d').drawImage(f,0,0); }
+    fi = (fi+1) % frameList.length;
+    animTimer = setTimeout(tick, frameDurations[fi] || Math.round(1000/animFps));
+  };
+  tick();
+}
+
+function stopAnim() { animPlaying=false; clearTimeout(animTimer); }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LOADING OVERLAY
+// ═══════════════════════════════════════════════════════════════════════════════
+const loadingOverlay = document.getElementById('loadingOverlay');
+const loadingText    = document.getElementById('loadingText');
+const loadingBar     = document.getElementById('loadingBar');
+const loadingSubtext = document.getElementById('loadingSubtext');
+
+function showLoading(msg = 'PROCESANDO...', sub = '') {
+  loadingText.textContent    = msg;
+  loadingSubtext.textContent = sub;
+  loadingBar.style.width     = '0%';
+  loadingOverlay.style.display = 'flex';
+}
+
+function setLoadingProgress(pct, sub = '') {
+  loadingBar.style.width     = pct + '%';
+  loadingSubtext.textContent = sub;
+}
+
+function hideLoading() {
+  loadingOverlay.style.display = 'none';
+  loadingBar.style.width = '0%';
+}
+function updateConvertBtn() {
+  const ok = (currentMode==='single' && singleImage) ||
+             (currentMode==='multi'  && frames.length>0) ||
+             (currentMode==='video'  && videoFrames.length>0);
+  convertBtn.disabled = !ok;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PIXEL CONVERSION CORE
+// ═══════════════════════════════════════════════════════════════════════════════
+function hexToRgb(hex) { return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)]; }
+
+function nearestColor(r,g,b,palette) {
+  let minD=Infinity, best=palette[0];
+  for (const h of palette) { const [pr,pg,pb]=hexToRgb(h); const d=(r-pr)**2+(g-pg)**2+(b-pb)**2; if(d<minD){minD=d;best=h;} }
+  return best;
+}
+
+function convertImageToGrid(imgSrc, pixelSize, maxColors, palette) {
+  const wc=workCanvas, wCtx=wc.getContext('2d',{willReadFrequently:true});
+  const MAX_DIM=512;
+  let w=imgSrc.width||imgSrc.naturalWidth, h=imgSrc.height||imgSrc.naturalHeight;
+  if(w>MAX_DIM||h>MAX_DIM){const r=Math.min(MAX_DIM/w,MAX_DIM/h);w=Math.floor(w*r);h=Math.floor(h*r);}
+  wc.width=w; wc.height=h; wCtx.drawImage(imgSrc,0,0,w,h);
+  const bx=Math.ceil(w/pixelSize), by=Math.ceil(h/pixelSize), grid=new Array(bx*by);
+  for(let gy=0;gy<by;gy++){for(let gx=0;gx<bx;gx++){
+    const px=gx*pixelSize,py=gy*pixelSize,bw=Math.min(pixelSize,w-px),bh=Math.min(pixelSize,h-py);
+    const d=wCtx.getImageData(px,py,bw,bh).data;
+    let r=0,g=0,b=0,cnt=0;
+    for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];cnt++;}
+    r=Math.round(r/cnt);g=Math.round(g/cnt);b=Math.round(b/cnt);
+    if(palette){grid[gy*bx+gx]=nearestColor(r,g,b,palette);}
+    else{const lv=Math.max(1,Math.round(256/maxColors));r=Math.round(r/lv)*lv;g=Math.round(g/lv)*lv;b=Math.round(b/lv)*lv;grid[gy*bx+gx]=`#${r.toString(16).padStart(2,'0')}${g.toString(16).padStart(2,'0')}${b.toString(16).padStart(2,'0')}`;}
+  }}
+  return {grid,bx,by,pw:pixelSize};
+}
+
+function renderGridToCanvas(ctx,grid,bx,by,scale){
+  for(let gy=0;gy<by;gy++)for(let gx=0;gx<bx;gx++){ctx.fillStyle=grid[gy*bx+gx];ctx.fillRect(gx*scale,gy*scale,scale,scale);}
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CONVERT
+// ═══════════════════════════════════════════════════════════════════════════════
+convertBtn.addEventListener('click', async () => {
+  convertBtn.textContent = t('converting');
+  convertBtn.disabled = true;
+  stopAnim();
+
+  const pixelSize = parseInt(pixelSizeSlider.value);
+  const maxColors = parseInt(maxColorsSlider.value);
+  const palette   = PALETTES[selectedPalette];
+  const scale     = 2;
+
+  if (currentMode === 'single') {
+    showLoading('PROCESANDO...', 'Convirtiendo imagen...');
+    await new Promise(r => setTimeout(r, 30)); // yield so overlay renders
+    const result = convertImageToGrid(singleImage, pixelSize, maxColors, palette);
+    convertedFrames = [result];
+    outputCanvas.width=result.bx*scale; outputCanvas.height=result.by*scale;
+    const oCtx=outputCanvas.getContext('2d'); oCtx.imageSmoothingEnabled=false;
+    renderGridToCanvas(oCtx,result.grid,result.bx,result.by,scale);
+    if(showGridCb.checked) drawGrid(oCtx,result.bx,result.by,scale);
+    placeholder.style.display='none'; outputCanvas.style.display='block'; outputFrames.style.display='none';
+    showExportBtns(false);
+    hideLoading();
+
+  } else {
+    const sourceFrames = currentMode === 'video' ? videoFrames : frames;
+    if (!sourceFrames.length) {
+      alert(t('err_no_frames'));
+      convertBtn.textContent=t('convert_btn'); convertBtn.disabled=false;
+      return;
+    }
+
+    const total = sourceFrames.length;
+    showLoading('PROCESANDO...', `Frame 0 de ${total}`);
+    await new Promise(r => setTimeout(r, 30));
+
+    convertedFrames = [];
+    for (let i = 0; i < total; i++) {
+      convertedFrames.push(convertImageToGrid(sourceFrames[i], pixelSize, maxColors, palette));
+      const pct = Math.round(((i + 1) / total) * 100);
+      setLoadingProgress(pct, `Frame ${i + 1} de ${total}`);
+      // Yield cada frame para que la barra se actualice y la UI no se congele
+      await new Promise(r => setTimeout(r, 0));
+    }
+
+    const first = convertedFrames[0];
+    outputCanvas.width=first.bx*scale; outputCanvas.height=first.by*scale;
+    const oCtx=outputCanvas.getContext('2d'); oCtx.imageSmoothingEnabled=false;
+    renderGridToCanvas(oCtx,first.grid,first.bx,first.by,scale);
+    placeholder.style.display='none'; outputCanvas.style.display='block';
+    setStatus('');
+    renderOutputStrip(scale);
+    showExportBtns(true);
+    hideLoading();
+  }
+
+  convertBtn.textContent=t('convert_btn'); convertBtn.disabled=false;
+});
+
+function renderOutputStrip(scale) {
+  outputFrames.style.display='flex'; outputFrames.innerHTML='';
+  convertedFrames.forEach(({grid,bx,by},i)=>{
+    const wrap=document.createElement('div'); wrap.className='out-thumb'+(i===0?' active':'');
+    const tc=document.createElement('canvas'); tc.width=bx; tc.height=by;
+    renderGridToCanvas(tc.getContext('2d'),grid,bx,by,1);
+    const fn=document.createElement('div'); fn.className='fn'; fn.textContent=(i+1);
+    wrap.append(tc,fn);
+    wrap.addEventListener('click',()=>{
+      document.querySelectorAll('.out-thumb').forEach(t=>t.classList.remove('active')); wrap.classList.add('active');
+      outputCanvas.width=bx*2; outputCanvas.height=by*2;
+      const ctx=outputCanvas.getContext('2d'); ctx.imageSmoothingEnabled=false;
+      renderGridToCanvas(ctx,grid,bx,by,2);
+    });
+    outputFrames.appendChild(wrap);
+  });
+}
+
+function showExportBtns(isMulti) {
+  dlPng.style.display         = isMulti ? 'none'  : 'block';
+  dlSpritesheet.style.display = isMulti ? 'block' : 'none';
+  dlGif.style.display         = isMulti ? 'block' : 'none';
+  dlAse.style.display         = 'block';
+}
+
+function drawGrid(ctx,bx,by,size){
+  ctx.strokeStyle='rgba(0,0,0,0.2)';ctx.lineWidth=0.5;
+  for(let x=0;x<=bx;x++){ctx.beginPath();ctx.moveTo(x*size,0);ctx.lineTo(x*size,by*size);ctx.stroke();}
+  for(let y=0;y<=by;y++){ctx.beginPath();ctx.moveTo(0,y*size);ctx.lineTo(bx*size,y*size);ctx.stroke();}
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// EXPORT: PNG
+// ═══════════════════════════════════════════════════════════════════════════════
+dlPng.addEventListener('click', () => {
+  if(!convertedFrames[0]) return;
+  const {grid,bx,by}=convertedFrames[0];
+  const c=document.createElement('canvas'); c.width=bx; c.height=by;
+  renderGridToCanvas(c.getContext('2d'),grid,bx,by,1);
+  triggerDownload(c.toDataURL('image/png'),`pixelart_${selectedPalette}.png`);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// EXPORT: SPRITESHEET
+// ═══════════════════════════════════════════════════════════════════════════════
+dlSpritesheet.addEventListener('click', () => {
+  if(!convertedFrames.length) return;
+  const {bx,by}=convertedFrames[0];
+  const cols=Math.ceil(Math.sqrt(convertedFrames.length)), rows=Math.ceil(convertedFrames.length/cols);
+  const sheet=document.createElement('canvas'); sheet.width=bx*cols; sheet.height=by*rows;
+  const ctx=sheet.getContext('2d');
+  convertedFrames.forEach(({grid},i)=>{
+    const col=i%cols, row=Math.floor(i/cols);
+    const tmp=document.createElement('canvas'); tmp.width=bx; tmp.height=by;
+    renderGridToCanvas(tmp.getContext('2d'),grid,bx,by,1);
+    ctx.drawImage(tmp,col*bx,row*by);
+  });
+  triggerDownload(sheet.toDataURL('image/png'),`spritesheet_${bx}x${by}_${convertedFrames.length}f.png`);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// EXPORT: ANIMATED GIF  (fast typed-array LZW encoder)
+// ═══════════════════════════════════════════════════════════════════════════════
+dlGif.addEventListener('click', async () => {
+  if (!convertedFrames.length) return;
+  dlGif.disabled = true;
+  dlGif.textContent = '⏳ GIF...';
+
+  // Small yield so button updates
+  await new Promise(r => setTimeout(r, 20));
+
+  try {
+    const {bx, by} = convertedFrames[0];
+
+    // Build global palette (max 256 colors)
+    const colorSet = new Set();
+    convertedFrames.forEach(({grid}) => grid.forEach(c => colorSet.add(c)));
+    let colorList = Array.from(colorSet);
+    // GIF palette size must be power of 2
+    const palBits = Math.max(1, Math.ceil(Math.log2(Math.max(colorList.length, 2))));
+    const palSize  = 1 << palBits;   // e.g. 44 colors → 64
+    while (colorList.length < palSize) colorList.push('#000000');
+    const colorMap = new Map(colorList.map((c, i) => [c, i]));
+
+    // Pre-build RGBA lookup for palette (for fast pixel lookup)
+    const palRGB = new Uint8Array(palSize * 3);
+    colorList.forEach((hex, i) => {
+      const [r,g,b] = hexToRgb(hex);
+      palRGB[i*3]=r; palRGB[i*3+1]=g; palRGB[i*3+2]=b;
+    });
+
+    const delayCs = Math.max(2, Math.round(100 / animFps));
+    // Pre-allocate output buffer: header + frames
+    // Rough upper bound: each frame worst case ~bx*by*2 bytes compressed + overhead
+    const frameWorstCase = bx * by * 2 + 512;
+    const totalWorstCase = 800 + convertedFrames.length * frameWorstCase;
+    const out = new Uint8Array(totalWorstCase);
+    let pos = 0;
+
+    const wb  = v => { out[pos++] = v & 0xFF; };
+    const w2  = v => { out[pos++] = v & 0xFF; out[pos++] = (v >> 8) & 0xFF; };
+    const wStr = s => { for (let i = 0; i < s.length; i++) out[pos++] = s.charCodeAt(i); };
+
+    // GIF Header
+    wStr('GIF89a');
+    w2(bx); w2(by);
+    // packed: hasGCT=1, colorRes=(palBits-1), sort=0, GCTsize=(palBits-1)
+    wb(0x80 | ((palBits-1) << 4) | (palBits-1));
+    wb(0); wb(0); // bg color idx, pixel aspect ratio
+    // Global Color Table
+    for (let i = 0; i < palSize; i++) { wb(palRGB[i*3]); wb(palRGB[i*3+1]); wb(palRGB[i*3+2]); }
+    // Netscape looping extension
+    wb(0x21); wb(0xFF); wb(0x0B);
+    wStr('NETSCAPE2.0');
+    wb(3); wb(1); w2(0); wb(0);
+
+    // Encode each frame
+    const minLZW = Math.max(2, palBits);
+    const pixBuf = new Uint8Array(bx * by);
+
+    for (const {grid} of convertedFrames) {
+      // Map grid hex colors → palette indices
+      for (let i = 0; i < grid.length; i++) pixBuf[i] = colorMap.get(grid[i]) ?? 0;
+
+      // Graphic Control Extension
+      wb(0x21); wb(0xF9); wb(0x04);
+      wb(0x00); // packed: no transparency, no disposal
+      w2(delayCs);
+      wb(0); wb(0); // transparent idx, block terminator
+
+      // Image Descriptor
+      wb(0x2C);
+      w2(0); w2(0); w2(bx); w2(by);
+      wb(0x00); // no LCT, not interlaced
+
+      // LZW minimum code size
+      wb(minLZW);
+
+      // Encode pixels → LZW bytes, write as sub-blocks
+      const lzwBytes = lzwEncodeFast(pixBuf, minLZW);
+      for (let i = 0; i < lzwBytes.length; i += 255) {
+        const end   = Math.min(i + 255, lzwBytes.length);
+        const chunk = end - i;
+        wb(chunk);
+        out.set(lzwBytes.subarray(i, end), pos);
+        pos += chunk;
+      }
+      wb(0); // block terminator
+    }
+
+    wb(0x3B); // GIF trailer
+
+    const blob = new Blob([out.subarray(0, pos)], {type: 'image/gif'});
+    triggerDownload(URL.createObjectURL(blob), `anim_${selectedPalette}_${convertedFrames.length}f.gif`, true);
+  } finally {
+    dlGif.disabled = false;
+    dlGif.textContent = t('dl_gif');
+  }
+});
+
+// ── Fast LZW encoder using typed arrays + flat hash table ────────────────────
+// Uses a 2D array indexed by [prevCode][pixel] instead of string Map keys.
+// This is O(1) per lookup vs O(n) for string concatenation.
+function lzwEncodeFast(pixels, minCodeSize) {
+  const clearCode = 1 << minCodeSize;
+  const eofCode   = clearCode + 1;
+  const MAX_CODES  = 4096;
+
+  // Hash table: table[code * 256 + pixel] = nextCode  (flat array for speed)
+  // We use Int16Array with -1 as "empty"
+  const table = new Int16Array(MAX_CODES * 256).fill(-1);
+
+  let codeSize = minCodeSize + 1;
+  let nextCode = eofCode + 1;
+
+  const initTable = () => {
+    table.fill(-1);
+    nextCode  = eofCode + 1;
+    codeSize  = minCodeSize + 1;
+  };
+
+  // Output buffer: upper bound is ~3x input size
+  const outBuf = new Uint8Array(pixels.length * 3 + 64);
+  let outPos = 0;
+  let bitBuf = 0, bitLen = 0;
+
+  const emitCode = code => {
+    bitBuf |= (code << bitLen);
+    bitLen += codeSize;
+    while (bitLen >= 8) {
+      outBuf[outPos++] = bitBuf & 0xFF;
+      bitBuf >>>= 8;
+      bitLen  -= 8;
+    }
+    // Grow codeSize when nextCode fills current width
+    if (nextCode >= (1 << codeSize) && codeSize < 12) codeSize++;
+  };
+
+  initTable();
+  emitCode(clearCode);
+
+  let prevCode = pixels[0];
+
+  for (let i = 1; i < pixels.length; i++) {
+    const pixel = pixels[i];
+    const key   = prevCode * 256 + pixel;
+    const found = table[key];
+
+    if (found >= 0) {
+      prevCode = found;
+    } else {
+      emitCode(prevCode);
+      if (nextCode < MAX_CODES) {
+        table[key] = nextCode++;
+      } else {
+        // Table full — emit clear code and reset
+        emitCode(clearCode);
+        initTable();
+      }
+      prevCode = pixel;
+    }
+  }
+
+  emitCode(prevCode);
+  emitCode(eofCode);
+  if (bitLen > 0) outBuf[outPos++] = bitBuf & 0xFF;
+
+  return outBuf.subarray(0, outPos);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// EXPORT: LIBRESPRITE .ase
+// ═══════════════════════════════════════════════════════════════════════════════
+dlAse.addEventListener('click', () => {
+  if(!convertedFrames.length) return;
+  const {bx:W,by:H}=convertedFrames[0];
+  const numFrames=convertedFrames.length, delayMs=Math.round(1000/animFps);
+  const colorSet=new Set(); convertedFrames.forEach(({grid})=>grid.forEach(c=>colorSet.add(c)));
+  const colorList=Array.from(colorSet), numColors=colorList.length;
+
+  function makeWriter(size){
+    const buf=new ArrayBuffer(size),v=new DataView(buf),u=new Uint8Array(buf);let o=0;
+    return{u8:n=>{v.setUint8(o,n);o+=1;},u16:n=>{v.setUint16(o,n,true);o+=2;},i16:n=>{v.setInt16(o,n,true);o+=2;},u32:n=>{v.setUint32(o,n,true);o+=4;},bytes:arr=>{u.set(arr,o);o+=arr.length;},zeros:n=>{for(let i=0;i<n;i++){v.setUint8(o,0);o++;}},buf,u,get offset(){return o;}};
+  }
+
+  function buildPalChunk(){
+    const sz=6+4+4+4+8+numColors*6,w=makeWriter(sz);
+    w.u32(sz);w.u16(0x2019);w.u32(numColors);w.u32(0);w.u32(numColors>0?numColors-1:0);w.zeros(8);
+    for(const hex of colorList){const[r,g,b]=hexToRgb(hex);w.u16(0);w.u8(r);w.u8(g);w.u8(b);w.u8(255);}
+    return w.buf;
+  }
+  function buildLayerChunk(){
+    const name=new TextEncoder().encode('Layer 1');
+    const sz=6+2+2+2+2+2+2+1+3+2+name.length,w=makeWriter(sz);
+    w.u32(sz);w.u16(0x2004);w.u16(1);w.u16(0);w.u16(0);w.u16(0);w.u16(0);w.u16(0);w.u8(255);w.zeros(3);w.u16(name.length);w.bytes(name);
+    return w.buf;
+  }
+  function buildCelChunk(grid){
+    const sz=6+2+2+2+1+2+7+2+2+W*H*4,w=makeWriter(sz);
+    w.u32(sz);w.u16(0x2005);w.u16(0);w.i16(0);w.i16(0);w.u8(255);w.u16(0);w.zeros(7);w.u16(W);w.u16(H);
+    for(let i=0;i<grid.length;i++){const[r,g,b]=hexToRgb(grid[i]);w.u8(r);w.u8(g);w.u8(b);w.u8(255);}
+    return w.buf;
+  }
+  function buildFrame(chunks,dms){
+    const sz=16+chunks.reduce((s,c)=>s+c.byteLength,0),w=makeWriter(sz);
+    w.u32(sz);w.u16(0xF1FA);w.u16(chunks.length);w.u16(dms);w.zeros(2);w.u32(chunks.length);
+    for(const c of chunks) w.bytes(new Uint8Array(c));
+    return w.buf;
+  }
+
+  const palBuf=buildPalChunk(), layerBuf=buildLayerChunk();
+  const frameBufs=convertedFrames.map(({grid},fi)=>{
+    const chunks=fi===0?[palBuf,layerBuf,buildCelChunk(grid)]:[buildCelChunk(grid)];
+    return buildFrame(chunks,delayMs);
+  });
+  const totalSz=128+frameBufs.reduce((s,f)=>s+f.byteLength,0);
+  const w=makeWriter(totalSz);
+  w.u32(totalSz);w.u16(0xA5E0);w.u16(numFrames);w.u16(W);w.u16(H);w.u16(32);
+  w.u32(1);w.u16(0);w.zeros(8);w.u8(0);w.zeros(3);w.u16(numColors);
+  w.u8(1);w.u8(1);w.i16(0);w.i16(0);w.u16(16);w.u16(16);w.zeros(84);
+  for(const fb of frameBufs) w.bytes(new Uint8Array(fb));
+  const blob=new Blob([w.buf],{type:'application/octet-stream'});
+  triggerDownload(URL.createObjectURL(blob),`sprite_${W}x${H}_${numFrames}f.ase`,true);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════════════════════════════
+function triggerDownload(href,name,isBlob=false){
+  const a=document.createElement('a'); a.href=href; a.download=name; a.click();
+  if(isBlob) setTimeout(()=>URL.revokeObjectURL(href),1000);
+}
+
+// Initial lang apply
+applyLang();
+</script>
+
+<footer style="margin-top:3rem;text-align:center;display:flex;flex-direction:column;gap:6px;opacity:0.5">
+  <p style="font-family:'Press Start 2P',monospace;font-size:7px;color:var(--text-muted);letter-spacing:1px">MADE BY</p>
+  <p style="font-family:'Press Start 2P',monospace;font-size:9px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:2px">MATÍAS LEIVA</p>
+  <a href="mailto:matiasleiva09@gmail.com" style="font-size:11px;color:var(--text-muted);text-decoration:none;font-family:'DM Sans',sans-serif">matiasleiva09@gmail.com</a>
+</footer>
+
+</body>
+</html>
